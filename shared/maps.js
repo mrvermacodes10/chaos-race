@@ -221,7 +221,8 @@ function lastTiles() {
       ob.push({ id: nid(), type: 'tile', tileId: tid++, pos: [x, L.y - 0.4, z], size: [S, 0.8, S], color: alt ? L.color : PAL.white, layer: li });
     }
   });
-  ob.push(spinner([0, 0.6, 0], 12, 0.6, { color: PAL.red, arms: 2, floating: true }));
+  // holdUntilGo: the sweeper waits (arms parked between spawn points) until the round starts
+  ob.push(spinner([0, 0.6, 0], 12, 0.6, { color: PAL.red, arms: 2, floating: true, holdUntilGo: true, phase: Math.PI / 6 }));
   const spawns = [];
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * TAU;
@@ -331,7 +332,8 @@ export function kinematicState(o, t) {
       return { p: [0, 1, 2].map((i) => o.pos[i] + o.dir[i] * o.dist * k), r: [0, 0, 0] };
     }
     case 'spinner': {
-      const a = o.speed * t + (o.phase || 0);
+      // t is negative during the countdown; obstacles flagged holdUntilGo stay still until GO
+      const a = o.speed * (o.holdUntilGo ? Math.max(0, t) : t) + (o.phase || 0);
       if (o.axis === 'z') return { p: o.pos, r: [0, 0, a] };
       if (o.axis === 'x') return { p: o.pos, r: [a, 0, 0] };
       return { p: o.pos, r: [0, a, 0] };
@@ -359,6 +361,18 @@ export function insideBox(p, b, pad = 0) {
     Math.abs(p[1] - b.pos[1]) <= b.size[1] / 2 + pad &&
     Math.abs(p[2] - b.pos[2]) <= b.size[2] / 2 + pad
   );
+}
+
+// Where a racer reappears after falling off. Used by both the server (to validate the
+// teleport) and the client (to perform it). Qualified players go back to the finish platform;
+// everyone else to their last checkpoint, or their start spot.
+export function respawnPoint(map, { cp = -1, spawn, qualified = false }) {
+  if (map.mode !== 'race') return spawn;
+  if (qualified && map.finish) {
+    const f = map.finish;
+    return [f.pos[0], f.pos[1] - f.size[1] / 2 + 1.2, f.pos[2]];
+  }
+  return cp >= 0 && map.checkpoints[cp] ? map.checkpoints[cp].spawn : spawn;
 }
 
 // progress metric for ordering racers who did not finish (higher = further)

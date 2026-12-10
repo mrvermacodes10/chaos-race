@@ -5,6 +5,7 @@ import { sfx } from '../lib/audio.js';
 import { leaveRoom, playAgain, backToLobby, ord, isPractice } from '../lib/net.js';
 import { MAP_BY_ID } from '../../../shared/maps.js';
 import { input } from '../lib/input.js';
+import { spectateRole, nextSpectateTarget } from '../game/spectate.js';
 import { Btn, hexOf } from './common.jsx';
 import { SettingsPanel } from './Menus.jsx';
 
@@ -180,11 +181,13 @@ export default function HUD() {
         if (!document.pointerLockElement) st.setPaused(!st.paused);
       }
       if (e.code === 'Tab' && input.enabled) {
-        const ids = [...G.remote.keys()];
-        if (ids.length) {
-          const i = ids.indexOf(G.spectateId);
-          G.spectateId = ids[(i + 1) % ids.length];
-        }
+        const st = useStore.getState();
+        const m = st.match;
+        if (!m) return;
+        const role = spectateRole({
+          spectator: m.spectator, eliminated: !!m.eliminated[st.myId], alive: G.local.alive, qualified: !!m.qualified[st.myId],
+        });
+        G.spectateId = nextSpectateTarget({ role, ids: [...G.remote.keys()], current: G.spectateId });
       }
     };
     document.addEventListener('pointerlockchange', onLock);
@@ -232,7 +235,8 @@ export default function HUD() {
         {banner && <div key={banner.id} className={`banner ${banner.kind}`}>{banner.text}</div>}
         <div className="toasts">{toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}</div>
         <ProgressBar map={map} players={players} myId={myId} match={match} />
-        {spectating && <div className="spectate pill">👀 Spectating {specName} <span className="sub">TAB to switch</span></div>}
+        {spectating && <div className="spectate pill">👀 Spectating {specName} <span className="sub">{iOut ? 'TAB to switch' : 'TAB: next player / back to you'}</span></div>}
+        {!spectating && iQualified && !iOut && !results && G.remote.size > 0 && <div className="spectate pill">🏁 Qualified! <span className="sub">TAB to watch the others</span></div>}
         {!locked && !paused && !results && playing && !iOut && <div className="click-hint">Click to capture the mouse · or drag to look</div>}
         {now - match.startAt < 9000 && !iOut && (
           <div className="hint">
