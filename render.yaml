@@ -1,0 +1,17 @@
+# Render Blueprint — one free web service that serves the game AND the multiplayer server.
+services:
+  - type: web
+    name: chaos-race
+    runtime: node
+    plan: free
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Optional: comma-separated extra origins allowed to connect (e.g. a Cloudflare Pages URL).
+      # Leave empty when the client is served by this same service.
+      - key: CLIENT_ORIGINS
+        sync: false

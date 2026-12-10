@@ -1,0 +1,14 @@
+{
+  "name": "chaos-race",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CHAOS RACE - a colourful 3D online obstacle-course party game (private 6-player lobbies)",
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix server install --omit=dev && npm --prefix client install --include=dev && npm --prefix client run build",
+    "start": "node server/index.js",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "npm --prefix client run dev"
+  },
+  "engines": { "node": ">=20" }
+}
