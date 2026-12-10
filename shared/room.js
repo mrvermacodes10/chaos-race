@@ -4,7 +4,7 @@ import {
   MAX_PLAYERS, COUNTDOWN_MS, RESULTS_AUTO_LOBBY_MS, RECONNECT_GRACE_MS, MAX_PLAUSIBLE_SPEED,
   sanitizeName, sanitizeColor, sanitizeHat, sanitizeFace,
 } from './constants.js';
-import { MAP_BY_ID, DEFAULT_MAP, insideBox, progressOf } from './maps.js';
+import { MAP_BY_ID, DEFAULT_MAP, insideBox, progressOf, respawnPoint } from './maps.js';
 
 const r2 = (n) => Math.round(n * 100) / 100;
 
@@ -262,13 +262,13 @@ export class Room {
   }
 
   respawnPoint(p, map) {
-    if (map.mode !== 'race') return p.spawn;
-    return p.cp >= 0 ? map.checkpoints[p.cp].spawn : p.spawn;
+    return respawnPoint(map, { cp: p.cp, spawn: p.spawn, qualified: p.status === 'qualified' });
   }
 
   onRespawn(id) {
     const p = this.players.get(id);
-    if (!p || !this.round || p.status !== 'racing') return;
+    // qualified players can still fall off the finish platform and must be able to recover
+    if (!p || !this.round || (p.status !== 'racing' && p.status !== 'qualified')) return;
     const map = MAP_BY_ID[this.round.mapId];
     if (map.mode !== 'race') return;
     p.respawnPending = true;

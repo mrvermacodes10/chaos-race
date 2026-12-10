@@ -73,12 +73,27 @@ const ERR = {
 };
 const fail = (ack, error, extra = {}) => typeof ack === 'function' && ack({ ok: false, error, message: ERR[error] || error, ...extra });
 
+// playerId -> the socket that currently controls that player. A player who reconnects gets a
+// new socket before the server may have noticed the old one died; the old socket is detached
+// so its late 'disconnect' (or stray events) can't mark the reconnected player offline.
+const owners = new Map();
+
 io.on('connection', (socket) => {
   let room = null;
   let pid = null;
   let lastState = 0;
 
+  const detach = () => {
+    if (room) { socket.leave(room.code); socket.leave(`p:${pid}`); }
+    if (pid && owners.get(pid) === socket) owners.delete(pid);
+    room = null; pid = null;
+  };
+  socket.data.detach = detach;
+
   const attach = (r, playerId) => {
+    const prev = owners.get(playerId);
+    if (prev && prev !== socket) prev.data.detach?.();
+    owners.set(playerId, socket);
     room = r; pid = playerId;
     socket.join(r.code);
     socket.join(`p:${playerId}`);
@@ -124,12 +139,8 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:leave', (_d, ack) => {
-    if (room && pid) {
-      room.leave(pid);
-      socket.leave(room.code);
-      socket.leave(`p:${pid}`);
-    }
-    room = null; pid = null;
+    if (room && pid) room.leave(pid);
+    detach();
     ack?.({ ok: true });
   });
 
@@ -159,6 +170,7 @@ io.on('connection', (socket) => {
       const p = room.players.get(pid);
       if (p) log(`[${room.code}] ${p.name} disconnected`);
       room.disconnect(pid);
+      detach();
     }
   });
 });

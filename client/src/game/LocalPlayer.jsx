@@ -10,6 +10,7 @@ import { sfx } from '../lib/audio.js';
 import { sendState, sendRespawn, sendFell, sendTile } from '../lib/net.js';
 import { useStore } from '../lib/store.js';
 import { ANIM } from '../../../shared/constants.js';
+import { respawnPoint } from '../../../shared/maps.js';
 
 // ---- movement tuning ----
 const MAX_SPEED = 8.4;
@@ -68,8 +69,8 @@ export default function LocalPlayer({ map, spawn, profile, controlsEnabled }) {
 
   const respawn = () => {
     const st = useStore.getState();
-    const cp = st.myCp;
-    const base = cp >= 0 && map.checkpoints[cp] ? map.checkpoints[cp].spawn : spawn;
+    const qualified = S.current.qualified || !!st.match?.qualified?.[st.myId];
+    const base = respawnPoint(map, { cp: st.myCp, spawn, qualified });
     sendRespawn();
     const p = { x: base[0] + (Math.random() - 0.5) * 5, y: base[1] + 0.3, z: base[2] + (Math.random() - 0.5) * 1.5 };
     body.current.setTranslation(p, true);
